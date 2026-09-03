@@ -45,6 +45,7 @@ new #[Layout('components.layouts.app')] class extends Component
         abort_unless(in_array($minutes, config('screen-time.quick_durations'), true), 422);
 
         $entry = ScreenTimeEntry::query()->create([
+            'tenant_id' => auth()->user()->tenant_id,
             'type' => $type,
             'minutes' => $minutes,
             'started_at' => now(),
@@ -106,7 +107,7 @@ new #[Layout('components.layouts.app')] class extends Component
     {
         $this->authorize('manage-screen-time');
 
-        ScreenTimeEntry::query()->whereKey($id)->delete();
+        ScreenTimeEntry::query()->forTenant(auth()->user()->tenant_id)->whereKey($id)->delete();
 
         $this->refreshData();
     }
@@ -131,7 +132,7 @@ new #[Layout('components.layouts.app')] class extends Component
         $day = $this->visibleDay($date);
 
         $this->editingDate = $day->toDateString();
-        $this->limitMinutes = ScreenTimeLimit::for($day);
+        $this->limitMinutes = ScreenTimeLimit::for(auth()->user()->tenant, $day);
         $this->editingLimit = true;
     }
 
@@ -149,7 +150,7 @@ new #[Layout('components.layouts.app')] class extends Component
         ]);
 
         ScreenTimeLimitOverride::query()->updateOrCreate(
-            ['date' => $day->toDateString()],
+            ['tenant_id' => auth()->user()->tenant_id, 'date' => $day->toDateString()],
             ['minutes' => $this->limitMinutes],
         );
 
@@ -166,6 +167,7 @@ new #[Layout('components.layouts.app')] class extends Component
         $day = $this->visibleDay($this->editingDate);
 
         ScreenTimeLimitOverride::query()
+            ->forTenant(auth()->user()->tenant_id)
             ->whereDate('date', $day)
             ->delete();
 
@@ -213,6 +215,7 @@ new #[Layout('components.layouts.app')] class extends Component
     public function activeEntry(): ?ScreenTimeEntry
     {
         return ScreenTimeEntry::query()
+            ->forTenant(auth()->user()->tenant_id)
             ->where('started_at', '<=', now())
             ->where('started_at', '>=', now()->subDay())
             ->orderByDesc('started_at')
@@ -228,26 +231,29 @@ new #[Layout('components.layouts.app')] class extends Component
     #[Computed]
     public function timelines(): array
     {
+        $tenant = auth()->user()->tenant;
         $days = config('screen-time.days_shown');
         $from = today()->subDays($days - 1);
 
         $entries = ScreenTimeEntry::query()
+            ->forTenant($tenant)
             ->betweenDays($from, today())
             ->orderBy('started_at')
             ->get()
             ->groupBy(fn (ScreenTimeEntry $entry) => $entry->started_at->toDateString());
 
         $overrides = ScreenTimeLimitOverride::query()
+            ->forTenant($tenant)
             ->betweenDays($from, today())
             ->pluck('minutes', 'date')
             ->mapWithKeys(fn (int $minutes, string $date) => [Carbon::parse($date)->toDateString() => $minutes]);
 
         return collect(range(0, $days - 1))
-            ->map(function (int $offset) use ($entries, $overrides) {
+            ->map(function (int $offset) use ($entries, $overrides, $tenant) {
                 $day = today()->subDays($offset);
                 $key = $day->toDateString();
 
-                return DayTimeline::build($day, $entries->get($key, collect()), $overrides->get($key));
+                return DayTimeline::build($day, $entries->get($key, collect()), $tenant, $overrides->get($key));
             })
             ->all();
     }
@@ -280,6 +286,7 @@ new #[Layout('components.layouts.app')] class extends Component
     public function tripMinutesThisWeek(): int
     {
         return (int) TripEntry::query()
+            ->forTenant(auth()->user()->tenant_id)
             ->betweenDays(TripWeek::startFor(today()), TripWeek::endFor(today()))
             ->sum('minutes');
     }
@@ -291,6 +298,7 @@ new #[Layout('components.layouts.app')] class extends Component
     public function todayEntries()
     {
         return ScreenTimeEntry::query()
+            ->forTenant(auth()->user()->tenant_id)
             ->onDay(today())
             ->orderByDesc('started_at')
             ->get();
@@ -692,7 +700,7 @@ new #[Layout('components.layouts.app')] class extends Component
         @if ($editingDate)
             @php
                 $editing = collect($this->timelines)->firstWhere(fn ($t) => $t->day->toDateString() === $editingDate);
-                $scheduled = \App\Support\ScreenTimeLimit::default($editing->day);
+                $scheduled = \App\Support\ScreenTimeLimit::default(auth()->user()->tenant, $editing->day);
             @endphp
 
             <form wire:submit="saveLimit" class="space-y-6">

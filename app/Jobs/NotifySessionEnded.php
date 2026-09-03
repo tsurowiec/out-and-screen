@@ -73,7 +73,9 @@ class NotifySessionEnded implements ShouldQueue
         // can't produce a second buzz on every phone.
         $entry->forceFill(['notified_at' => now()])->save();
 
-        $subscriptions = PushSubscription::query()->get();
+        $subscriptions = PushSubscription::query()
+            ->whereHas('user', fn ($query) => $query->where('tenant_id', $entry->tenant_id))
+            ->get();
 
         if ($subscriptions->isEmpty()) {
             return;
@@ -104,10 +106,11 @@ class NotifySessionEnded implements ShouldQueue
     protected function body(ScreenTimeEntry $entry): string
     {
         $used = (int) ScreenTimeEntry::query()
+            ->forTenant($entry->tenant_id)
             ->onDay($entry->started_at)
             ->sum('minutes');
 
-        $remaining = ScreenTimeLimit::for($entry->started_at) - $used;
+        $remaining = ScreenTimeLimit::for($entry->tenant, $entry->started_at) - $used;
 
         $session = $this->humanize($entry->minutes);
 

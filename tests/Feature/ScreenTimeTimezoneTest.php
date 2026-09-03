@@ -80,7 +80,7 @@ class ScreenTimeTimezoneTest extends TestCase
         $this->freezeAtUtc('2026-08-08 12:00');
 
         $entry = ScreenTimeEntry::factory()->make(['minutes' => 60, 'started_at' => now()]);
-        $timeline = DayTimeline::build(today(), collect([$entry]));
+        $timeline = DayTimeline::build(today(), collect([$entry]), $entry->tenant);
 
         $this->assertSame('14:00', $entry->started_at->format('H:i'));
         $this->assertSame(50.0, $timeline->segments[0]['left']);

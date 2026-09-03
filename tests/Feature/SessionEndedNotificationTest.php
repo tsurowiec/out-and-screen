@@ -195,8 +195,11 @@ class SessionEndedNotificationTest extends TestCase
 
     protected function entry(Carbon $startedAt, int $minutes): ScreenTimeEntry
     {
+        $user = User::factory()->create();
+
         return ScreenTimeEntry::query()->create([
-            'user_id' => User::factory()->create()->id,
+            'tenant_id' => $user->tenant_id,
+            'user_id' => $user->id,
             'type' => ScreenType::Tv,
             'minutes' => $minutes,
             'started_at' => $startedAt,

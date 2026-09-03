@@ -91,7 +91,7 @@ new class extends Component
 
     protected function findEntry(?int $id): ScreenTimeEntry
     {
-        $entry = ScreenTimeEntry::query()->find($id);
+        $entry = ScreenTimeEntry::query()->forTenant(auth()->user()->tenant_id)->find($id);
 
         abort_if($entry === null, 404);
 

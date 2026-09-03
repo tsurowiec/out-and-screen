@@ -28,12 +28,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('push/subscribe', [PushSubscriptionController::class, 'store']);
     Route::delete('push/subscribe', [PushSubscriptionController::class, 'destroy']);
 
-    Route::redirect('settings', 'settings/profile');
+    Route::redirect('settings', 'settings/screen-time');
 
     Volt::route('settings/profile', 'settings.profile')->name('settings.profile');
     Volt::route('settings/password', 'settings.password')->name('settings.password');
     Volt::route('settings/appearance', 'settings.appearance')->name('settings.appearance');
     Volt::route('settings/notifications', 'settings.notifications')->name('settings.notifications');
+    Volt::route('settings/screen-time', 'settings.screen-time')->name('settings.screen-time');
 });
 
 require __DIR__.'/auth.php';

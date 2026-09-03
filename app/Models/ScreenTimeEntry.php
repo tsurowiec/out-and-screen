@@ -16,6 +16,7 @@ class ScreenTimeEntry extends Model
     use HasFactory;
 
     protected $fillable = [
+        'tenant_id',
         'user_id',
         'type',
         'minutes',
@@ -37,9 +38,23 @@ class ScreenTimeEntry extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
     public function endedAt(): Carbon
     {
         return $this->started_at->copy()->addMinutes($this->minutes);
+    }
+
+    /**
+     * Restricts the query to one tenant's entries. Every query against this
+     * model must call this — screen-time data is never global any more.
+     */
+    public function scopeForTenant(Builder $query, int|Tenant $tenant): Builder
+    {
+        return $query->where('tenant_id', $tenant instanceof Tenant ? $tenant->id : $tenant);
     }
 
     /**

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ScreenType;
 use App\Models\ScreenTimeEntry;
 use App\Models\ScreenTimeLimitOverride;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\DayTimeline;
 use App\Support\ScreenTimeLimit;
@@ -445,7 +446,7 @@ class ScreenTimeTest extends TestCase
             'started_at' => $day->copy()->setTime(14, 0),
         ]);
 
-        $timeline = DayTimeline::build($day, collect([$entry]));
+        $timeline = DayTimeline::build($day, collect([$entry]), $entry->tenant);
 
         // Window is 06:00–22:00 (960 minutes). 14:00 is 480 minutes in.
         $this->assertSame(50.0, $timeline->segments[0]['left']);
@@ -461,7 +462,7 @@ class ScreenTimeTest extends TestCase
             'started_at' => $day->copy()->setTime(5, 0),
         ]);
 
-        $timeline = DayTimeline::build($day, collect([$entry]));
+        $timeline = DayTimeline::build($day, collect([$entry]), $entry->tenant);
 
         // Only 06:00–07:00 is visible: 60 of 960 minutes, starting at the left edge.
         $this->assertSame(0.0, $timeline->segments[0]['left']);
@@ -478,7 +479,7 @@ class ScreenTimeTest extends TestCase
             'started_at' => $day->copy()->setTime(23, 0),
         ]);
 
-        $timeline = DayTimeline::build($day, collect([$entry]));
+        $timeline = DayTimeline::build($day, collect([$entry]), $entry->tenant);
 
         $this->assertSame([], $timeline->segments);
         $this->assertSame(30, $timeline->totalMinutes);
@@ -486,12 +487,14 @@ class ScreenTimeTest extends TestCase
 
     public function test_over_limit_is_flagged_against_the_days_own_allowance(): void
     {
+        $tenant = Tenant::factory()->create();
+
         $under = DayTimeline::build(today(), collect([
             ScreenTimeEntry::factory()->make(['minutes' => 60, 'started_at' => today()->setTime(9, 0)]),
-        ]), limitMinutes: 60);
+        ]), $tenant, limitMinutes: 60);
         $over = DayTimeline::build(today(), collect([
             ScreenTimeEntry::factory()->make(['minutes' => 90, 'started_at' => today()->setTime(9, 0)]),
-        ]), limitMinutes: 60);
+        ]), $tenant, limitMinutes: 60);
 
         $this->assertFalse($under->isOverLimit());
         $this->assertTrue($over->isOverLimit());
@@ -507,8 +510,9 @@ class ScreenTimeTest extends TestCase
     public function test_scheduled_allowance_follows_the_calendar(string $date, int $expected, string $reason): void
     {
         $day = Carbon::parse($date);
+        $tenant = Tenant::factory()->create();
 
-        $this->assertSame($expected, ScreenTimeLimit::default($day));
+        $this->assertSame($expected, ScreenTimeLimit::default($tenant, $day));
         $this->assertSame($reason, ScreenTimeLimit::reason($day));
     }
 
@@ -532,7 +536,7 @@ class ScreenTimeTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-09-02 12:00')); // a school-year weekday
         $user = User::factory()->create();
 
-        $this->assertSame(150, ScreenTimeLimit::for(today()));
+        $this->assertSame(150, ScreenTimeLimit::for($user->tenant, today()));
 
         Volt::actingAs($user)
             ->test('screen-time.dashboard')
@@ -543,7 +547,7 @@ class ScreenTimeTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('editingLimit', false);
 
-        $this->assertSame(45, ScreenTimeLimit::for(today()));
+        $this->assertSame(45, ScreenTimeLimit::for($user->tenant, today()));
     }
 
     public function test_an_override_can_be_reset_to_the_default(): void
@@ -558,7 +562,7 @@ class ScreenTimeTest extends TestCase
             ->call('resetLimit');
 
         $this->assertSame(0, ScreenTimeLimitOverride::count());
-        $this->assertSame(150, ScreenTimeLimit::for(today()));
+        $this->assertSame(150, ScreenTimeLimit::for($user->tenant, today()));
     }
 
     public function test_overriding_the_same_day_twice_updates_in_place(): void
@@ -571,7 +575,7 @@ class ScreenTimeTest extends TestCase
         $component->call('editLimit', today()->toDateString())->set('limitMinutes', 90)->call('saveLimit');
 
         $this->assertSame(1, ScreenTimeLimitOverride::count());
-        $this->assertSame(90, ScreenTimeLimit::for(today()));
+        $this->assertSame(90, ScreenTimeLimit::for($user->tenant, today()));
     }
 
     public function test_an_override_for_today_is_picked_up_by_the_dashboard(): void

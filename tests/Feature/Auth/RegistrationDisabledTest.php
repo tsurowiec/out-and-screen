@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\UserRole;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -29,9 +30,12 @@ class RegistrationDisabledTest extends TestCase
 
     public function test_an_account_can_be_created_from_the_console(): void
     {
+        $tenant = Tenant::factory()->create();
+
         $this->artisan('screen-time:user', [
             'name' => 'A Parent',
             'email' => 'parent@example.com',
+            'tenant' => $tenant->id,
             '--password' => 'a-good-password',
         ])->assertSuccessful();
 
@@ -45,9 +49,12 @@ class RegistrationDisabledTest extends TestCase
 
     public function test_a_read_only_account_can_be_created(): void
     {
+        $tenant = Tenant::factory()->create();
+
         $this->artisan('screen-time:user', [
             'name' => 'The Kid',
             'email' => 'kid@example.com',
+            'tenant' => $tenant->id,
             '--role' => 'child',
             '--password' => 'a-good-password',
         ])->assertSuccessful();
@@ -57,12 +64,13 @@ class RegistrationDisabledTest extends TestCase
 
     public function test_the_console_rejects_bad_input(): void
     {
-        User::factory()->create(['email' => 'taken@example.com']);
+        $tenant = User::factory()->create(['email' => 'taken@example.com'])->tenant;
 
         // Duplicate email.
         $this->artisan('screen-time:user', [
             'name' => 'Someone',
             'email' => 'taken@example.com',
+            'tenant' => $tenant->id,
             '--password' => 'a-good-password',
         ])->assertFailed();
 
@@ -70,6 +78,7 @@ class RegistrationDisabledTest extends TestCase
         $this->artisan('screen-time:user', [
             'name' => 'Someone',
             'email' => 'new@example.com',
+            'tenant' => $tenant->id,
             '--password' => 'short',
         ])->assertFailed();
 
@@ -77,7 +86,16 @@ class RegistrationDisabledTest extends TestCase
         $this->artisan('screen-time:user', [
             'name' => 'Someone',
             'email' => 'other@example.com',
+            'tenant' => $tenant->id,
             '--role' => 'wizard',
+            '--password' => 'a-good-password',
+        ])->assertFailed();
+
+        // Unknown tenant.
+        $this->artisan('screen-time:user', [
+            'name' => 'Someone',
+            'email' => 'other@example.com',
+            'tenant' => $tenant->id + 1,
             '--password' => 'a-good-password',
         ])->assertFailed();
 

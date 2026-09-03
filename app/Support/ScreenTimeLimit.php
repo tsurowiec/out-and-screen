@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ScreenTimeLimitOverride;
+use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 
 /**
@@ -13,29 +14,34 @@ class ScreenTimeLimit
 {
     /**
      * The allowance actually in force for a date, honouring a manual override.
-     * Allowances belong to the household, not to whoever is logged in.
+     * Allowances belong to the tenant, not to whoever is logged in.
      */
-    public static function for(Carbon $date): int
+    public static function for(Tenant $tenant, Carbon $date): int
     {
-        return ScreenTimeLimitOverride::whereDate('date', $date)->value('minutes')
-            ?? self::default($date);
+        return ScreenTimeLimitOverride::forTenant($tenant)->whereDate('date', $date)->value('minutes')
+            ?? self::default($tenant, $date);
     }
 
     /**
      * The scheduled allowance for a date, in minutes, ignoring any override.
      */
-    public static function default(Carbon $date): int
+    public static function default(Tenant $tenant, Carbon $date): int
     {
-        if (self::isHoliday($date) || $date->isWeekend()) {
-            return (int) config('screen-time.limits.weekend_minutes');
+        if (self::isHoliday($date)) {
+            return $tenant->vacation_minutes;
         }
 
-        return (int) config('screen-time.limits.weekday_minutes');
+        if ($date->isWeekend()) {
+            return $tenant->weekend_minutes;
+        }
+
+        return $tenant->weekday_minutes;
     }
 
     /**
      * Whether the date falls in a school-holiday month, when weekday and
-     * weekend allowances are the same.
+     * weekend allowances are the same. Which months count as vacation is a
+     * global constant, not something that varies per tenant.
      */
     public static function isHoliday(Carbon $date): bool
     {

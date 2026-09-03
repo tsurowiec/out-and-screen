@@ -81,6 +81,7 @@ new class extends Component
         $first = (int) $this->firstMinutes;
 
         $second = ScreenTimeEntry::query()->create([
+            'tenant_id' => $entry->tenant_id,
             'type' => ScreenType::from($this->secondType),
             'minutes' => $entry->minutes - $first,
             'started_at' => $entry->started_at->copy()->addMinutes($first),
@@ -125,7 +126,7 @@ new class extends Component
 
     protected function findEntry(?int $id): ScreenTimeEntry
     {
-        $entry = ScreenTimeEntry::query()->find($id);
+        $entry = ScreenTimeEntry::query()->forTenant(auth()->user()->tenant_id)->find($id);
 
         abort_if($entry === null, 404);
 

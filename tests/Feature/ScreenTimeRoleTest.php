@@ -135,7 +135,7 @@ class ScreenTimeRoleTest extends TestCase
             ->set('limitMinutes', 45)
             ->call('saveLimit');
 
-        $this->assertSame(45, ScreenTimeLimit::for(today()));
+        $this->assertSame(45, ScreenTimeLimit::for($parent->tenant, today()));
 
         // The other parent and the kid see the same allowance.
         foreach ([User::factory()->create(), User::factory()->child()->create()] as $user) {

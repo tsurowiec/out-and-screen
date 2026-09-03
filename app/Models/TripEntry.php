@@ -20,6 +20,7 @@ class TripEntry extends Model
     use HasFactory;
 
     protected $fillable = [
+        'tenant_id',
         'user_id',
         'date',
         'minutes',
@@ -41,10 +42,24 @@ class TripEntry extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
     /** The Saturday that opens the week this trip falls in. */
     public function weekStart(): Carbon
     {
         return TripWeek::startFor($this->date);
+    }
+
+    /**
+     * Restricts the query to one tenant's trips. Every query against this
+     * model must call this — trips are never global any more.
+     */
+    public function scopeForTenant(Builder $query, int|Tenant $tenant): Builder
+    {
+        return $query->where('tenant_id', $tenant instanceof Tenant ? $tenant->id : $tenant);
     }
 
     public function scopeBetweenDays(Builder $query, Carbon $from, Carbon $to): Builder

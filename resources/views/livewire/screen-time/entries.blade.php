@@ -33,7 +33,7 @@ new #[Layout('components.layouts.app')] #[Title('Screen time')] class extends Co
     {
         $this->authorize('manage-screen-time');
 
-        ScreenTimeEntry::query()->whereKey($id)->delete();
+        ScreenTimeEntry::query()->forTenant(auth()->user()->tenant_id)->whereKey($id)->delete();
     }
 
     public function dayLabel(\Illuminate\Support\Carbon $day): string
@@ -61,6 +61,7 @@ new #[Layout('components.layouts.app')] #[Title('Screen time')] class extends Co
     {
         return [
             'entries' => ScreenTimeEntry::query()
+                ->forTenant(auth()->user()->tenant_id)
                 ->when($this->filter !== '', fn ($query) => $query->where('type', $this->filter))
                 ->orderByDesc('started_at')
                 ->orderByDesc('id')

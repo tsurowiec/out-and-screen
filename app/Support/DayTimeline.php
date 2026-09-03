@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\ScreenType;
 use App\Models\ScreenTimeEntry;
+use App\Models\Tenant;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -23,13 +24,14 @@ class DayTimeline
         public int $totalMinutes,
         public int $limitMinutes,
         public bool $limitIsOverridden = false,
+        protected ?Tenant $tenant = null,
     ) {}
 
     /**
      * @param  Collection<int, ScreenTimeEntry>  $entries  entries that started on $day
      * @param  int|null  $limitMinutes  a manual override, or null for the scheduled default
      */
-    public static function build(Carbon $day, Collection $entries, ?int $limitMinutes = null): self
+    public static function build(Carbon $day, Collection $entries, Tenant $tenant, ?int $limitMinutes = null): self
     {
         $windowStart = $day->copy()->startOfDay()->addHours(config('screen-time.day_start_hour'));
         $windowEnd = $day->copy()->startOfDay()->addHours(config('screen-time.day_end_hour'));
@@ -61,8 +63,9 @@ class DayTimeline
             $day,
             $segments,
             (int) $entries->sum('minutes'),
-            $limitMinutes ?? ScreenTimeLimit::default($day),
+            $limitMinutes ?? ScreenTimeLimit::default($tenant, $day),
             $limitMinutes !== null,
+            $tenant,
         );
     }
 

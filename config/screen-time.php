@@ -2,14 +2,13 @@
 
 return [
     /*
-     * How much screen time is allowed per day, in minutes.
-     *
-     * During the school year, weekdays get a smaller allowance than weekends.
-     * Over the summer holidays every day gets the weekend allowance.
+     * Which months count as the summer holidays, when every tenant's vacation
+     * allowance applies instead of the weekday/weekend split. This is a fixed
+     * school calendar fact, not something that varies per tenant — the
+     * weekday/weekend/vacation minute allowances themselves now live on each
+     * tenant (see App\Models\Tenant) instead of here.
      */
     'limits' => [
-        'weekend_minutes' => 180,
-        'weekday_minutes' => 150,
         'holiday_months' => [7, 8],
     ],
 

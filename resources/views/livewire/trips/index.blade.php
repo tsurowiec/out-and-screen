@@ -84,7 +84,10 @@ new #[Layout('components.layouts.app')] #[Title('Trips')] class extends Componen
         if ($this->editingId !== null) {
             $this->findTrip($this->editingId)->update($attributes);
         } else {
-            TripEntry::query()->create($attributes + ['user_id' => auth()->id()]);
+            TripEntry::query()->create($attributes + [
+                'tenant_id' => auth()->user()->tenant_id,
+                'user_id' => auth()->id(),
+            ]);
         }
 
         $this->close();
@@ -94,7 +97,7 @@ new #[Layout('components.layouts.app')] #[Title('Trips')] class extends Componen
     {
         $this->authorize('manage-trips');
 
-        TripEntry::query()->whereKey($id)->delete();
+        TripEntry::query()->forTenant(auth()->user()->tenant_id)->whereKey($id)->delete();
     }
 
     public function close(): void
@@ -117,7 +120,7 @@ new #[Layout('components.layouts.app')] #[Title('Trips')] class extends Componen
 
     protected function findTrip(int $id): TripEntry
     {
-        $trip = TripEntry::query()->find($id);
+        $trip = TripEntry::query()->forTenant(auth()->user()->tenant_id)->find($id);
 
         abort_if($trip === null, 404);
 
@@ -159,6 +162,7 @@ new #[Layout('components.layouts.app')] #[Title('Trips')] class extends Componen
         $currentWeek = TripWeek::startFor(today());
 
         $starts = TripEntry::query()
+            ->forTenant(auth()->user()->tenant_id)
             ->orderByDesc('date')
             ->pluck('date')
             ->map(fn ($date) => TripWeek::startFor(Carbon::parse($date)))
@@ -174,6 +178,7 @@ new #[Layout('components.layouts.app')] #[Title('Trips')] class extends Componen
         $entries = $visible->isEmpty()
             ? collect()
             : TripEntry::query()
+                ->forTenant(auth()->user()->tenant_id)
                 ->betweenDays($visible->last(), TripWeek::endFor($visible->first()))
                 ->orderByDesc('date')
                 ->orderByDesc('id')

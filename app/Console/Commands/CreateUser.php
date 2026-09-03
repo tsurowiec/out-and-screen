@@ -17,6 +17,7 @@ class CreateUser extends Command
     protected $signature = 'screen-time:user
         {name : The person\'s name}
         {email}
+        {tenant : ID of the tenant (child) this user tracks}
         {--role=parent : parent (full access) or child (read only)}
         {--password= : Skips the prompt; handy for scripting}';
 
@@ -37,10 +38,12 @@ class CreateUser extends Command
         $validator = Validator::make([
             'name' => $this->argument('name'),
             'email' => $this->argument('email'),
+            'tenant_id' => $this->argument('tenant'),
             'password' => $secret,
         ], [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users'],
+            'tenant_id' => ['required', 'integer', 'exists:tenants,id'],
             'password' => ['required', 'string', 'min:8'],
         ]);
 
